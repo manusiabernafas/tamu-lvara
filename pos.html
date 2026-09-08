@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Web POS — Client Side</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>body{font-family:'Inter',system-ui,sans-serif;background:#0f172a;color:#e2e8f0}</style>
+</head>
+<body class="min-h-screen p-6">
+<header class="mb-8">
+  <h1 class="text-3xl font-bold text-amber-300">Web POS</h1>
+  <p class="text-sm text-slate-400">Manajemen produk & transaksi via localStorage</p>
+</header>
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+  <!-- Produk -->
+  <section class="lg:col-span-2 bg-slate-800/50 border border-slate-700 rounded-2xl p-6">
+    <h2 class="text-xl font-semibold mb-4">Katalog Produk</h2>
+    <form id="formProduk" class="flex gap-2 mb-4">
+      <input id="nama" placeholder="Nama produk" class="bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-sm w-1/3" required>
+      <input id="harga" type="number" placeholder="Harga" class="bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-sm w-24" required>
+      <input id="stok" type="number" placeholder="Stok" class="bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-sm w-24" required>
+      <button type="submit" class="bg-amber-500 hover:bg-amber-600 text-black font-bold px-4 rounded-lg text-sm">+ Tambah</button>
+    </form>
+    <div id="gridProduk" class="grid grid-cols-2 md:grid-cols-3 gap-3"></div>
+  </section>
+
+  <!-- Keranjang -->
+  <section class="bg-slate-800/50 border border-slate-700 rounded-2xl p-6 h-fit">
+    <h2 class="text-xl font-semibold mb-4">Keranjang</h2>
+    <ul id="cart" class="space-y-3 mb-4 max-h-80 overflow-y-auto"></ul>
+    <div class="border-t border-slate-600 pt-4 flex justify-between items-end">
+      <div><p class="text-xs text-slate-400">Total</p><p id="total" class="text-2xl font-bold text-amber-300">Rp 0</p></div>
+      <button onclick="checkout()" class="bg-amber-500 hover:bg-amber-600 text-black font-bold px-6 py-2.5 rounded-xl">Bayar / Cetak</button>
+    </div>
+  </section>
+</div>
+
+<script>
+const STORAGE_KEY = 'pos_data';
+let produk = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+let cart = [];
+
+function renderProduk() {
+  document.getElementById('gridProduk').innerHTML = produk.map((p,i) => `
+    <button onclick="addCart(${i})" class="text-left bg-slate-900 border border-slate-700 hover:border-amber-400 rounded-xl p-4 transition">
+      <h3 class="font-semibold text-amber-200">${p.nama}</h3>
+      <p class="text-xs text-slate-400">Stok: ${p.stok}</p>
+      <p class="text-lg font-bold text-white mt-1">Rp ${p.harga.toLocaleString()}</p>
+    </button>`).join('');
+}
+
+function addCart(i) {
+  if(produk[i].stok <= 0) return alert('Stok habis');
+  produk[i].stok--;
+  const item = cart.find(c => c.nama === produk[i].nama);
+  if(item) item.qty++;
+  else cart.push({nama: produk[i].nama, harga: produk[i].harga, qty: 1});
+  simpan(); renderProduk(); renderCart();
+}
+
+function renderCart() {
+  document.getElementById('cart').innerHTML = cart.map((c,i) => `
+    <li class="flex justify-between items-center bg-slate-900 border border-slate-700 rounded-lg px-3 py-2">
+      <div>
+        <p class="font-medium">${c.nama}</p>
+        <p class="text-xs text-slate-400">Rp ${c.harga.toLocaleString()} x ${c.qty}</p>
+      </div>
+      <div class="flex gap-2">
+        <button onclick="ubahQty(${i},1)" class="text-xs bg-slate-700 hover:bg-slate-600 px-2 rounded">+</button>
+        <button onclick="ubahQty(${i},-1)" class="text-xs bg-slate-700 hover:bg-slate-600 px-2 rounded">-</button>
+        <button onclick="hapusCart(${i})" class="text-xs bg-red-900 hover:bg-red-800 px-2 rounded">✕</button>
+      </div>
+    </li>`).join('');
+  document.getElementById('total').textContent = 'Rp ' + cart.reduce((s,c)=>s+c.harga*c.qty,0).toLocaleString();
+}
+
+function ubahQty(i,d){ if(cart[i].qty + d > 0) { cart[i].qty += d; } else { cart.splice(i,1); } simpan(); renderCart(); }
+function hapusCart(i){ cart.splice(i,1); simpan(); renderCart(); }
+function simpan(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(produk)); }
+function checkout(){
+  if(!cart.length) return alert('Keranjang kosong');
+  const struk = `\n===== STRUK PEMBAYARAN =====\n` + cart.map(c=>`${c.nama} x${c.qty} = Rp ${(c.harga*c.qty).toLocaleString()}`).join('\n') + `\n-------------------\nTOTAL: Rp ${document.getElementById('total').textContent.split(' ')[1]}\nTerima kasih!`;
+  alert(struk);
+  // Reset
+  produk.forEach(p => p.stok = 10); // demo reset
+  cart = []; simpan(); renderProduk(); renderCart();
+}
+
+document.getElementById('formProduk').addEventListener('submit', e => {
+  e.preventDefault();
+  produk.push({nama: document.getElementById('nama').value, harga: +document.getElementById('harga').value, stok: +document.getElementById('stok').value});
+  simpan(); renderProduk(); e.target.reset();
+});
+
+if(!produk.length) produk = [{nama:'Kopi Susu',harga:18000,stok:10},{nama:'Teh Manis',harga:8000,stok:15}];
+simpan(); renderProduk(); renderCart();
+</script>
+</body>
+</html>
